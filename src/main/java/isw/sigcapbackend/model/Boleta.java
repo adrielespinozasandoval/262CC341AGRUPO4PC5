@@ -14,7 +14,7 @@ import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 
 /**
- * Subtipo concreto Factura (LSP sobre Comprobante).
+ * Subtipo concreto Boleta (LSP sobre Comprobante).
  */
 @Getter
 @Setter
@@ -23,26 +23,26 @@ import lombok.experimental.SuperBuilder;
 @SuperBuilder
 @ToString(callSuper = true)
 @Entity
-@Table(name = "factura")
+@Table(name = "boleta")
 @PrimaryKeyJoinColumn(name = "num_comprobante")
-public class Factura extends Comprobante {
+public class Boleta extends Comprobante {
 
-    @Column(name = "ruc", nullable = false, length = 11)
-    private String ruc;
+    @Column(name = "dni", nullable = false, length = 8)
+    private String dni;
 
     @PrePersist
-    protected void asignarTipoFactura() {
-        setTipo(TipoComprobante.FACTURA);
+    protected void asignarTipoBoleta() {
+        setTipo(TipoComprobante.BOLETA);
     }
 
     @Override
     public String getDocumentoCliente() {
-        return ruc;
+        return dni;
     }
 
     @Override
     public String getSerieCorrelativo() {
         long numero = getNumComprobante() != null ? getNumComprobante() : 0L;
-        return String.format("F001-%06d", numero);
+        return String.format("B001-%06d", numero);
     }
 }
