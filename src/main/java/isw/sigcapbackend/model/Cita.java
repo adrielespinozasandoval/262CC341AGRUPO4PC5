@@ -110,4 +110,11 @@ public class Cita {
                 .estadoActual(EstadoDeuda.POR_CANCELAR)
                 .build();
     }
+    public void marcarPagada() {
+        this.estadoActual = EstadoCita.PAGADA;
+    }
+
+    public void marcarEnSala() {
+        this.estadoActual = EstadoCita.EN_SALA;
+    }
 }

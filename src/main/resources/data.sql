@@ -48,3 +48,4 @@ SELECT setval(pg_get_serial_sequence('persona', 'id_persona'), COALESCE((SELECT 
 SELECT setval(pg_get_serial_sequence('horario_medico', 'id_horario'), COALESCE((SELECT MAX(id_horario) FROM horario_medico), 1), TRUE);
 SELECT setval(pg_get_serial_sequence('cita', 'codigo_cita'), COALESCE((SELECT MAX(codigo_cita) FROM cita), 1), TRUE);
 SELECT setval(pg_get_serial_sequence('deuda', 'id_deuda'), COALESCE((SELECT MAX(id_deuda) FROM deuda), 1), TRUE);
+SELECT setval(pg_get_serial_sequence('comprobante', 'num_comprobante'), COALESCE((SELECT MAX(num_comprobante) FROM comprobante), 1), TRUE);
