@@ -28,4 +28,11 @@ public interface DeudaRepository extends JpaRepository<Deuda, Long> {
             ORDER BY d.idDeuda DESC
             """)
     List<Deuda> findByCitaPacienteDni(@Param("dni") String dni);
+    @Query("""
+            SELECT d FROM Deuda d
+            JOIN FETCH d.cita c
+            JOIN FETCH c.paciente p
+            WHERE d.idDeuda = :idDeuda
+            """)
+    Optional<Deuda> findByIdWithDetalle(@Param("idDeuda") Long idDeuda);
 }
