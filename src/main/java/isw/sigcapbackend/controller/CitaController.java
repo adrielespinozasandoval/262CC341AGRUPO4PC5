@@ -68,8 +68,11 @@ public class CitaController {
         return ResponseEntity.ok(citaRegistroService.listarCitasPorDniPaciente(dni));
     }
     @PatchMapping("/{codigoCita}/derivar")
-    @Operation(summary = "Derivar cita a consultorio (CUS 5.0)",
-            description = "Verifica que la deuda este CANCELADO, marca la cita como EN_SALA y muestra el consultorio y piso asignado.")
+    @Operation(
+            tags = {"CUS 5.0 - Derivar Cita a Consultorio"},
+            summary = "Derivar cita a consultorio (CUS 5.0)",
+            description = "Verifica que la deuda este CANCELADO (Restriccion #8), marca la cita como EN_SALA y muestra el consultorio y piso asignado."
+    )
     public ResponseEntity<DerivacionCitaResponseDTO> derivarCita(@PathVariable Long codigoCita) {
         return ResponseEntity.ok(derivacionCitaService.derivarCitaAConsultorio(codigoCita));
     }

@@ -13,11 +13,12 @@ public class OpenApiConfig {
     public OpenAPI sigcapOpenApi() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("SIGCAP Backend API - CUS 2.1 Registrar Cita Medica")
-                        .version("1.0.0")
-                        .description("API REST del Sistema de Gestion de Citas y Atencion Psicologica (SIGCAP) "
-                                + "enfocada en el caso de uso CUS 2.1 Registrar Cita Medica, incluyendo "
-                                + "CUS 2.3 Consultar Horarios y CUS 2.2 Generar Deuda.")
+                        .title("SIGCAP Backend API - PC5 (CUS 2.1, CUS 4.0 y CUS 5.0)")
+                        .version("2.0.0")
+                        .description("API REST del Sistema de Gestion de Citas y Atencion Psicologica (SIGCAP). "
+                                + "Implementa CUS 2.1 Registrar Cita Medica (incluye CUS 2.2 Generar Deuda y CUS 2.3 Consultar Horarios), "
+                                + "CUS 4.0 Procesar Pago y Comprobante (incluye CUS 4.1 Buscar Deuda) y "
+                                + "CUS 5.0 Derivar Cita a Consultorio.")
                         .contact(new Contact()
                                 .name("Grupo N° 4 - UNI FC CC (CC341)")
                                 .email("soporte@clinicapsi.pe")));
