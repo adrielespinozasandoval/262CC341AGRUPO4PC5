@@ -61,6 +61,14 @@ public class CitaRegistroServiceImpl implements CitaRegistroService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<CitaResponseDTO> listarCitasPorEstado(EstadoCita estado) {
+        return citaRepository.findByEstadoActualConDetalles(estado).stream()
+                .map(citaMapper::toDTO)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public CitaResponseDTO obtenerCitaPorCodigo(Long codigoCita) {
         Cita cita = citaRepository.findByCodigoCitaConDetalles(codigoCita)
                 .orElseThrow(() -> new RecursoNoEncontradoException(

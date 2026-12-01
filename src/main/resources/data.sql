@@ -41,11 +41,11 @@ INSERT INTO horario_medico (id_horario, id_medico, id_consultorio, dia, hora_ini
     (4, 2, 3, 'JUEVES', '15:00:00', '18:00:00', TRUE)
 ON CONFLICT (id_horario) DO NOTHING;
 
-SELECT setval(pg_get_serial_sequence('sede', 'id_sede'), COALESCE((SELECT MAX(id_sede) FROM sede), 1), TRUE);
-SELECT setval(pg_get_serial_sequence('consultorio', 'id_consultorio'), COALESCE((SELECT MAX(id_consultorio) FROM consultorio), 1), TRUE);
-SELECT setval(pg_get_serial_sequence('especialidad', 'id_especialidad'), COALESCE((SELECT MAX(id_especialidad) FROM especialidad), 1), TRUE);
-SELECT setval(pg_get_serial_sequence('persona', 'id_persona'), COALESCE((SELECT MAX(id_persona) FROM persona), 1), TRUE);
-SELECT setval(pg_get_serial_sequence('horario_medico', 'id_horario'), COALESCE((SELECT MAX(id_horario) FROM horario_medico), 1), TRUE);
-SELECT setval(pg_get_serial_sequence('cita', 'codigo_cita'), COALESCE((SELECT MAX(codigo_cita) FROM cita), 1), TRUE);
-SELECT setval(pg_get_serial_sequence('deuda', 'id_deuda'), COALESCE((SELECT MAX(id_deuda) FROM deuda), 1), TRUE);
-SELECT setval(pg_get_serial_sequence('comprobante', 'num_comprobante'), COALESCE((SELECT MAX(num_comprobante) FROM comprobante), 1), TRUE);
+SELECT setval(pg_get_serial_sequence('sede', 'id_sede'), COALESCE((SELECT MAX(id_sede) FROM sede), 1), (SELECT COUNT(*) > 0 FROM sede));
+SELECT setval(pg_get_serial_sequence('consultorio', 'id_consultorio'), COALESCE((SELECT MAX(id_consultorio) FROM consultorio), 1), (SELECT COUNT(*) > 0 FROM consultorio));
+SELECT setval(pg_get_serial_sequence('especialidad', 'id_especialidad'), COALESCE((SELECT MAX(id_especialidad) FROM especialidad), 1), (SELECT COUNT(*) > 0 FROM especialidad));
+SELECT setval(pg_get_serial_sequence('persona', 'id_persona'), COALESCE((SELECT MAX(id_persona) FROM persona), 1), (SELECT COUNT(*) > 0 FROM persona));
+SELECT setval(pg_get_serial_sequence('horario_medico', 'id_horario'), COALESCE((SELECT MAX(id_horario) FROM horario_medico), 1), (SELECT COUNT(*) > 0 FROM horario_medico));
+SELECT setval(pg_get_serial_sequence('cita', 'codigo_cita'), COALESCE((SELECT MAX(codigo_cita) FROM cita), 1), (SELECT COUNT(*) > 0 FROM cita));
+SELECT setval(pg_get_serial_sequence('deuda', 'id_deuda'), COALESCE((SELECT MAX(id_deuda) FROM deuda), 1), (SELECT COUNT(*) > 0 FROM deuda));
+SELECT setval(pg_get_serial_sequence('comprobante', 'num_comprobante'), COALESCE((SELECT MAX(num_comprobante) FROM comprobante), 1), (SELECT COUNT(*) > 0 FROM comprobante));

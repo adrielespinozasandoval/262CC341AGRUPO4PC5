@@ -9,6 +9,7 @@ import isw.sigcapbackend.model.Sede;
 import isw.sigcapbackend.model.enums.DiaSemana;
 import isw.sigcapbackend.model.enums.TipoPersona;
 import isw.sigcapbackend.repository.CitaRepository;
+import isw.sigcapbackend.repository.ComprobanteRepository;
 import isw.sigcapbackend.repository.ConsultorioRepository;
 import isw.sigcapbackend.repository.DeudaRepository;
 import isw.sigcapbackend.repository.EspecialidadRepository;
@@ -46,6 +47,8 @@ class RegistrarCitaIntegrationTest {
     private WebApplicationContext webApplicationContext;
 
     @Autowired
+    private ComprobanteRepository comprobanteRepository;
+    @Autowired
     private DeudaRepository deudaRepository;
     @Autowired
     private CitaRepository citaRepository;
@@ -75,6 +78,7 @@ class RegistrarCitaIntegrationTest {
     void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
 
+        comprobanteRepository.deleteAll();
         deudaRepository.deleteAll();
         citaRepository.deleteAll();
         horarioMedicoRepository.deleteAll();
@@ -209,14 +213,24 @@ class RegistrarCitaIntegrationTest {
         assertEquals(1, deudaRepository.count());
 
         Long codigoCita = citaRepository.findAll().getFirst().getCodigoCita();
+        Long idDeuda = deudaRepository.findAll().getFirst().getIdDeuda();
 
         mockMvc.perform(get("/api/v1/citas/" + codigoCita))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.dniPaciente").value("71234567"));
 
+        mockMvc.perform(get("/api/v1/deudas/" + idDeuda))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.montoTotal").value(150.00));
+
         mockMvc.perform(get("/api/v1/deudas/cita/" + codigoCita))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.montoTotal").value(150.00));
+
+        mockMvc.perform(get("/api/v1/horarios/disponibles")
+                        .param("fecha", proximoLunes.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].horasOcupadas[0]").value("09:30:00"));
     }
 
     @Test

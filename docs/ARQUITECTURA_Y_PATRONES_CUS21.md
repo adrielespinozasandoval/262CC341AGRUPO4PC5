@@ -1,10 +1,10 @@
-# Arquitectura y Patrones — SIGCAP Backend (CUS 2.1 Registrar Cita Médica)
+# Arquitectura y Patrones — SIGCAP Backend (CUS 2.1, CUS 4.0 y CUS 5.0)
 
 ## 1. Alcance
-Este backend implementa en **Spring Boot 4.0.9 (Java 21, PostgreSQL 15, Lombok, SpringDoc OpenAPI 3)** el flujo del caso de uso **CUS 2.1 Registrar Cita Médica**, integrando sus dos casos de uso incluidos:
-- **CUS 2.3 Consultar Horarios (`<<include>>`)**: consulta de bloques disponibles por especialidad, médico, sede y fecha, y verificación de cruces de médico, consultorio y paciente.
-- **CUS 2.1 Registrar Cita Médica**: registro de la cita médica en estado `EN_ESPERA_DE_PAGO`.
-- **CUS 2.2 Generar Deuda (`<<include>>`)**: cálculo de tarifa base + IGV (18%) mediante estrategia polimórfica según prioridad/tipo de tarifa (`NORMAL`, `PREFERENTE`, `CONVENIO`) y creación automática de la deuda en estado `POR_CANCELAR`.
+Este backend implementa en **Spring Boot 4.0.9 (Java 21, PostgreSQL 15, Lombok, SpringDoc OpenAPI 3)** los casos de uso troncales del flujo operativo de SIGCAP según el Documento de Arquitectura 4+1 (Grupo N° 4):
+- **CUS 2.1 Registrar Cita Médica** (incluye **CUS 2.3 Consultar Horarios** `<<include>>` con cálculo de horas ocupadas por fecha y **CUS 2.2 Generar Deuda** `<<include>>` con IGV 18% según tipo de tarifa).
+- **CUS 4.0 Procesar Pago y Comprobante** (incluye **CUS 4.1 Buscar Deuda** `<<include>>`, validación de monto y emisión polimórfica de `Boleta` o `Factura`).
+- **CUS 5.0 Derivar Cita a Consultorio** (validación estricta de Restricción #8: solo deriva citas con deuda `CANCELADO`, pasa la cita a `EN_SALA` e indica consultorio y piso).
 
 ---
 
@@ -19,41 +19,43 @@ Al contrastar el Documento de Arquitectura 4+1 con las dos imágenes corregidas 
 | `Medico -> Especialidad` | La relación `Médico 1..* --tiene--> 1 Especialidad` existía, pero faltaba la columna `<<FK>> idEspecialidad` en la caja `Médico`. | Agregada columna `id_especialidad` FK `NOT NULL` en `medico` y `@ManyToOne` en `Medico.java`. |
 | `HorarioMedico` y `Cita` | Conservaban `dniPsicologo: Long` y `dniPaciente: Long` como FKs heredadas de la versión previa sin `Persona`. | Corregidas a `id_medico` (`FK -> medico.id_medico`) e `id_paciente` (`FK -> paciente.id_paciente`). |
 | Tarifa para CUS 2.2 | El DSD de CUS 2.2 consulta tarifa por especialidad y calcula IGV (18%), pero no figuraba el atributo en `Especialidad`. | Agregado `tarifa_base NUMERIC(10,2)` en `Especialidad` y desglose `subtotal`, `igv`, `monto_total` en `Deuda`. |
-| *(Fuera de alcance CUS 2.1)* | `Ticket` conservaba `idSolicitud` tras eliminarse `Solicitud`, e `HistoriaClinica` mantenía `dniPaciente`. | Documentado para los siguientes CUS (`CUS 1.1` y `CUS 3.0`), fuera del alcance de `CUS 2.1`. |
+| `Comprobante` / `Boleta` / `Factura` | Herencia con PK compartida `numComprobante`. | Mapeada como `@Inheritance(strategy = InheritanceType.JOINED)` en `Comprobante` hacia `Boleta` y `Factura`, más `metodo_pago` requerido por ECUS 4.0. |
+| *(Fuera de alcance actual)* | `Ticket` conservaba `idSolicitud` tras eliminarse `Solicitud`, e `HistoriaClinica` mantenía `dniPaciente`. | Documentado para los siguientes CUS (`CUS 1.1` y `CUS 3.0`). |
 
 ---
 
-## 3. Patrones y principios
+## 3. Cumplimiento de la Rúbrica PC4/PC5 (Patrones y Principios)
 
-### I) Patrones Arquitectónicos (Obligatorio — 1/13)
-1. **Separación Modelo-Vista:** Los controladores REST (`isw.sigcapbackend.controller`) actúan como capa BFF/presentación JSON; las entidades (`model`), repositorios (`repository`) y servicios (`service`, `facade`) no tienen acoplamiento con HTTP, `ResponseEntity` ni serialización web.
+### I) Patrones Arquitectónicos (Obligatorio)
+1. **Separación Modelo-Vista:** Los controladores REST (`isw.sigcapbackend.controller`) actúan como capa BFF/presentación JSON; las entidades (`model`), repositorios (`repository`), factorías (`factory`) y servicios (`service`, `facade`) no tienen acoplamiento con HTTP ni serialización web.
 
-### IV) Principios de Diseño SOLID (Obligatorios — 5/13)
-2. **SRP (Single Responsibility Principle):** Cada clase tiene una única razón de cambio: entidades de dominio (`model`), mappers (`mapper`), DTOs (`dto`), acceso a datos (`repository`), reglas por caso de uso (`service.impl`), estrategias de tarifa (`service.strategy`), orquestación (`facade`), notificación (`observer`) y endpoints (`controller`).
-3. **OCP (Open/Closed Principle):** Nuevos tipos de tarifa o nuevos observadores se agregan creando nuevas implementaciones de `CalculadorMontoDeudaStrategy` o `CitaObservador` sin modificar `DeudaGeneracionServiceImpl` ni `CitaNotificadorSubject`.
-4. **LSP (Liskov Substitution Principle):** `Paciente` y `Medico` extienden `Persona` preservando su contrato; todas las implementaciones de `CalculadorMontoDeudaStrategy`, `CitaObservador` e interfaces de servicio son sustituibles sin lanzar excepciones inesperadas ni romper invariantes.
-5. **ISP (Interface Segregation Principle):** Interfaces específicas y cohesivas (`HorarioConsultaService`, `CitaRegistroService`, `DeudaGeneracionService`, `CatalogoConsultaService`, `RegistroCitaFacade`) en lugar de una interfaz monolítica.
-6. **DIP (Dependency Inversion Principle):** Controladores, `RegistroCitaFacadeImpl` y servicios dependen de abstracciones (`<<interface>>`) inyectadas por constructor mediante Spring IoC.
+### IV) Principios de Diseño SOLID (Obligatorios)
+2. **SRP:** Responsabilidades separadas en Entidades (`model`), Mappers (`mapper`), DTOs (`dto`), Repositorios (`repository`), Servicios por CUS (`service.impl`), Estrategias de tarifa (`service.strategy`), Factorías de comprobantes (`factory`), Fachada (`facade`), Observadores (`observer`) y Controladores (`controller`).
+3. **OCP:** Extensible vía interfaces (`CalculadorMontoDeudaStrategy`, `ComprobanteCreator`, `CitaObservador`) sin modificar clases cerradas.
+4. **LSP:** `Paciente` y `Medico` extienden `Persona` preservando su contrato; `Boleta` y `Factura` sustituyen a `Comprobante` mediante métodos polimórficos (`getDocumentoCliente()`, `getSerieCorrelativo()`); las implementaciones de servicios, estrategias y observadores respetan sus contratos.
+5. **ISP:** Interfaces específicas y cohesivas (`HorarioConsultaService`, `CitaRegistroService`, `DeudaGeneracionService`, `CatalogoConsultaService`, `PagoComprobanteService`, `DerivacionCitaService`, `RegistroCitaFacade`).
+6. **DIP:** Controladores, `RegistroCitaFacadeImpl` y servicios dependen de abstracciones (`<<interface>>`) inyectadas por constructor mediante Spring IoC.
 
-### V) Patrones EAA de Martin Fowler (Obligatorios — 4/13)
-7. **Repository:** `PacienteRepository`, `MedicoRepository`, `EspecialidadRepository`, `SedeRepository`, `ConsultorioRepository`, `HorarioMedicoRepository`, `CitaRepository` y `DeudaRepository` (`@Repository` + `JpaRepository`).
-8. **Model View Controller (MVC):** `CitaController`, `HorarioMedicoController`, `DeudaController`, `CatalogoController` (`@RestController`) coordinando el flujo hacia el modelo y respondiendo DTOs JSON (y documentación interactiva en Swagger UI `/docs`).
-9. **Data Transfer Object (DTO):** DTOs de entrada/salida (`dto/request`, `dto/response`) y mapeadores dedicados (`CatalogoMapper`, `HorarioMedicoMapper`, `CitaMapper`, `DeudaMapper`) siguiendo `UserDTO`/`UserMapper` de `262CC341ProjectDesignPatterns`.
-10. **Service Layer:** Servicios de aplicación con límites transaccionales (`@Service`, `@Transactional`) que encapsulan la lógica de negocio de CUS 2.1, 2.2 y 2.3.
+### V) Patrones EAA de Martin Fowler (Obligatorios)
+7. **Repository:** 9 repositorios Spring Data JPA en `isw.sigcapbackend.repository` (`PacienteRepository`, `MedicoRepository`, `EspecialidadRepository`, `SedeRepository`, `ConsultorioRepository`, `HorarioMedicoRepository`, `CitaRepository`, `DeudaRepository`, `ComprobanteRepository`).
+8. **Model View Controller (MVC):** `CitaController`, `PagoController`, `HorarioMedicoController`, `DeudaController`, `CatalogoController` (`@RestController`) respondiendo DTOs JSON y Swagger UI (`/docs`).
+9. **Data Transfer Object (DTO):** DTOs de entrada/salida (`dto/request`, `dto/response`) y mapeadores dedicados (`CatalogoMapper`, `HorarioMedicoMapper`, `CitaMapper`, `DeudaMapper`, `ComprobanteMapper`).
+10. **Service Layer:** Servicios con límites transaccionales (`@Service`, `@Transactional`) que encapsulan la lógica de negocio de CUS 2.1, 2.2, 2.3, 4.0, 4.1 y 5.0.
 
-### II y III) 3 Patrones Adicionales Elegidos (13/13)
+### II y III) Patrones GRASP y GoF Adicionales
 11. **(II — GRASP) Experto en Información** *(reforzado con Creador y Polimorfismo)*:
     - `HorarioMedico.estaDisponiblePara(fecha, hora)`, `correspondeADia(fecha)`, `contieneHora(hora)`
     - `Consultorio.obtenerEtiquetaUbicacion()`
-    - `Cita.verificarCruce(fecha, hora)`, `obtenerUbicacionConsultorio()`, `crearDeuda(...)` (GRASP Creador)
-    - `Deuda.estaPendiente()`, `marcarCancelado()`
-12. **(III — GoF Estructural) Facade:** `RegistroCitaFacade` / `RegistroCitaFacadeImpl` expone un único punto de entrada transaccional (`registrarCitaMedica`) que oculta la coordinación entre `PacienteRepository`, `HorarioConsultaService`, `CitaRegistroService`, `DeudaGeneracionService` y `CitaSujetoObservable`.
-13. **(III — GoF Comportamiento) Observer:** `CitaSujetoObservable`, `CitaObservador`, `CitaNotificadorSubject`, `AuditoriaCitaObservador` y `NotificacionCitaObservador` desacoplan los efectos secundarios (auditoría y notificación al paciente) del flujo principal de registro.
-    *(Además se emplea GoF Builder mediante Lombok `@Builder`/`@SuperBuilder` y GoF Strategy mediante `CalculadorMontoDeudaStrategy`).*
+    - `Cita.verificarCruce(fecha, hora)`, `obtenerUbicacionConsultorio()`, `crearDeuda(...)` (GRASP Creador), `marcarPagada()`, `marcarEnSala()`
+    - `Deuda.estaPendiente()`, `estaCancelada()`, `marcarCancelado()`
+12. **(III — GoF Estructural) Facade:** `RegistroCitaFacade` / `RegistroCitaFacadeImpl` coordina de forma atómica CUS 2.3 + CUS 2.1 + CUS 2.2 + Observer.
+13. **(III — GoF Comportamiento) Observer:** `CitaSujetoObservable`, `CitaObservador`, `CitaNotificadorSubject`, `AuditoriaCitaObservador` y `NotificacionCitaObservador`.
+14. **(III — GoF Creacional) Factory Method:** `ComprobanteFactory`, `ComprobanteCreator`, `BoletaCreator` y `FacturaCreator` para emisión polimórfica de `Boleta` y `Factura` en CUS 4.0.
+    *(Además se emplea GoF Builder con Lombok `@Builder`/`@SuperBuilder` y GoF Strategy con `CalculadorMontoDeudaStrategy`).*
 
 ---
 
-## 4. Diagrama de Clases (Vista Lógica — CUS 2.1)
+## 4. Diagrama de Clases (Vista Lógica — CUS 2.1, 4.0 y 5.0)
 
 El archivo fuente UML se encuentra en [`diagrama_clases_cus21.puml`](diagrama_clases_cus21.puml).
 
@@ -114,6 +116,8 @@ classDiagram
         +verificarCruce(LocalDate, LocalTime) boolean
         +obtenerUbicacionConsultorio() String
         +crearDeuda(...) Deuda
+        +marcarPagada() void
+        +marcarEnSala() void
     }
     class Deuda {
         -Long idDeuda
@@ -124,6 +128,25 @@ classDiagram
         -BigDecimal montoTotal
         -EstadoDeuda estadoActual
         +estaPendiente() boolean
+        +estaCancelada() boolean
+        +marcarCancelado() void
+    }
+    class Comprobante {
+        <<abstract>>
+        -Long numComprobante
+        -Deuda deuda
+        -LocalDate fechaEmision
+        -BigDecimal totalPagado
+        -TipoComprobante tipo
+        -MetodoPago metodoPago
+        +getDocumentoCliente()* String
+        +getSerieCorrelativo()* String
+    }
+    class Boleta {
+        -String dni
+    }
+    class Factura {
+        -String ruc
     }
 
     Persona <|-- Paciente
@@ -136,11 +159,14 @@ classDiagram
     Medico --> Cita
     HorarioMedico <-- Cita
     Cita "1" --> "1" Deuda
+    Deuda "1" --> "0..1" Comprobante
+    Comprobante <|-- Boleta
+    Comprobante <|-- Factura
 ```
 
 ---
 
-## 5. Endpoints REST del Caso de Uso CUS 2.1
+## 5. Endpoints REST Implementados
 
 Base URL local: `http://localhost:8080` · Swagger UI: `http://localhost:8080/docs`
 
@@ -150,11 +176,19 @@ Base URL local: `http://localhost:8080` · Swagger UI: `http://localhost:8080/do
 | `GET` | `/api/v1/catalogos/especialidades` | Apoyo CUS 2.1 | Lista especialidades y tarifa base. |
 | `GET` | `/api/v1/catalogos/medicos?idEspecialidad=` | Apoyo CUS 2.1 | Lista médicos (opcional por especialidad). |
 | `GET` | `/api/v1/catalogos/pacientes/dni/{dni}` | Apoyo CUS 2.1 | Busca paciente validado por DNI. |
-| `GET` | `/api/v1/horarios/disponibles` | **CUS 2.3** | Filtra bloques disponibles (`idEspecialidad`, `idMedico`, `idSede`, `fecha`). |
+| `GET` | `/api/v1/horarios/disponibles` | **CUS 2.3** | Filtra bloques disponibles y lista `horasOcupadas` si se envía `fecha`. |
 | `GET` | `/api/v1/horarios/{idHorario}/disponibilidad` | **CUS 2.3** | Verifica disponibilidad y cruces para `fecha` y `horaInicio`. |
 | `POST` | `/api/v1/citas` | **CUS 2.1 (+ 2.3 + 2.2)** | Registra cita médica, valida cruces y genera deuda con IGV (18%). |
 | `GET` | `/api/v1/citas` | CUS 2.1 | Lista todas las citas médicas registradas. |
+| `GET` | `/api/v1/citas/pendientes-derivacion` | **CUS 5.0** | Lista citas en estado `PAGADA` listas para derivar a consultorio. |
 | `GET` | `/api/v1/citas/{codigoCita}` | CUS 2.1 | Obtiene detalle de una cita por código. |
 | `GET` | `/api/v1/citas/paciente/{dni}` | CUS 2.1 | Lista citas de un paciente por DNI. |
+| `PATCH` | `/api/v1/citas/{codigoCita}/derivar` | **CUS 5.0** | Valida deuda `CANCELADO`, pasa cita a `EN_SALA` e indica consultorio/piso. |
+| `GET` | `/api/v1/deudas/{idDeuda}` | **CUS 2.2 / 4.1** | Consulta una deuda por su ID. |
 | `GET` | `/api/v1/deudas/cita/{codigoCita}` | **CUS 2.2** | Consulta la deuda generada para una cita. |
 | `GET` | `/api/v1/deudas/paciente/{dni}` | **CUS 2.2** | Lista las deudas generadas de un paciente. |
+| `GET` | `/api/v1/pagos/deudas/pendientes/{dni}` | **CUS 4.1** | Lista deudas `POR_CANCELAR` de un paciente y calcula sumatoria total. |
+| `POST` | `/api/v1/pagos` | **CUS 4.0** | Procesa pago, cancela deuda, marca cita `PAGADA` y emite `BOLETA` o `FACTURA`. |
+| `GET` | `/api/v1/pagos/comprobantes` | **CUS 4.0** | Lista todos los comprobantes emitidos. |
+| `GET` | `/api/v1/pagos/comprobantes/{numComprobante}` | **CUS 4.0** | Obtiene detalle de un comprobante por número. |
+| `GET` | `/api/v1/pagos/comprobantes/paciente/{dni}` | **CUS 4.0** | Lista los comprobantes emitidos de un paciente por DNI. |

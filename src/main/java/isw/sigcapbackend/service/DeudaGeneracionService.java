@@ -13,6 +13,8 @@ public interface DeudaGeneracionService {
 
     Deuda generarDeudaParaCita(Cita cita);
 
+    DeudaResponseDTO obtenerDeudaPorId(Long idDeuda);
+
     DeudaResponseDTO obtenerDeudaPorCodigoCita(Long codigoCita);
 
     List<DeudaResponseDTO> listarDeudasPorDniPaciente(String dni);

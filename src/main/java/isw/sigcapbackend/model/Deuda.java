@@ -63,6 +63,10 @@ public class Deuda {
         return estadoActual == EstadoDeuda.POR_CANCELAR;
     }
 
+    public boolean estaCancelada() {
+        return estadoActual == EstadoDeuda.CANCELADO;
+    }
+
     public void marcarCancelado() {
         this.estadoActual = EstadoDeuda.CANCELADO;
     }

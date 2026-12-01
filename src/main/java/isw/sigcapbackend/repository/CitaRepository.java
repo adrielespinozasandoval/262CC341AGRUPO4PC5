@@ -57,6 +57,19 @@ public interface CitaRepository extends JpaRepository<Cita, Long> {
             JOIN FETCH c.horarioMedico h
             JOIN FETCH h.consultorio co
             JOIN FETCH co.sede s
+            WHERE c.estadoActual = :estado
+            ORDER BY c.fechaCita ASC, c.horaInicio ASC
+            """)
+    List<Cita> findByEstadoActualConDetalles(@Param("estado") EstadoCita estado);
+
+    @Query("""
+            SELECT c FROM Cita c
+            JOIN FETCH c.paciente p
+            JOIN FETCH c.medico m
+            JOIN FETCH m.especialidad e
+            JOIN FETCH c.horarioMedico h
+            JOIN FETCH h.consultorio co
+            JOIN FETCH co.sede s
             WHERE p.dni = :dni
             ORDER BY c.fechaCita DESC, c.horaInicio DESC
             """)

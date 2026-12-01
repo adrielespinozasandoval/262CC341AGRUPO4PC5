@@ -208,6 +208,25 @@ class FlujoPagoYDerivacionIntegrationTest {
                 .andExpect(jsonPath("$.estadoCita").value("PAGADA"));
 
         assertEquals(1, comprobanteRepository.count());
+        Long numComprobante = comprobanteRepository.findAll().getFirst().getNumComprobante();
+
+        // Consultas de comprobantes emitidos (CUS 4.0) y bandeja de enfermeria (CUS 5.0)
+        mockMvc.perform(get("/api/v1/pagos/comprobantes"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+
+        mockMvc.perform(get("/api/v1/pagos/comprobantes/" + numComprobante))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tipo").value("BOLETA"));
+
+        mockMvc.perform(get("/api/v1/pagos/comprobantes/paciente/71234567"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+
+        mockMvc.perform(get("/api/v1/citas/pendientes-derivacion"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].codigoCita").value(codigoCita));
 
         // 6. CUS 4.0: Rechazar doble pago
         mockMvc.perform(post("/api/v1/pagos")
@@ -220,6 +239,60 @@ class FlujoPagoYDerivacionIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estadoCita").value("EN_SALA"))
                 .andExpect(jsonPath("$.ubicacionConsultorio").value("Consultorio 3 - Piso 2"));
+
+        // 8. CUS 5.0: Ya derivada no debe figurar en pendientes ni permitir doble derivacion
+        mockMvc.perform(get("/api/v1/citas/pendientes-derivacion"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        mockMvc.perform(patch("/api/v1/citas/" + codigoCita + "/derivar"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rechazaRucInvalidoYRecursosInexistentes() throws Exception {
+        LocalDate proximoLunes = LocalDate.now().with(TemporalAdjusters.next(DayOfWeek.MONDAY));
+
+        String citaPayload = """
+                {
+                  "dniPaciente": "71234567",
+                  "idHorario": %d,
+                  "fechaCita": "%s",
+                  "horaInicio": "11:30:00",
+                  "prioridad": "NORMAL"
+                }
+                """.formatted(horarioLunes.getIdHorario(), proximoLunes);
+
+        mockMvc.perform(post("/api/v1/citas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(citaPayload))
+                .andExpect(status().isCreated());
+
+        Long idDeuda = deudaRepository.findAll().getFirst().getIdDeuda();
+
+        String pagoRucInvalido = """
+                {
+                  "idDeuda": %d,
+                  "montoRecibido": 150.00,
+                  "metodoPago": "TARJETA",
+                  "tipoComprobante": "FACTURA",
+                  "documentoCliente": "123"
+                }
+                """.formatted(idDeuda);
+
+        mockMvc.perform(post("/api/v1/pagos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(pagoRucInvalido))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/api/v1/pagos/comprobantes/999999"))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(get("/api/v1/deudas/999999"))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(patch("/api/v1/citas/999999/derivar"))
+                .andExpect(status().isNotFound());
     }
 
     @Test

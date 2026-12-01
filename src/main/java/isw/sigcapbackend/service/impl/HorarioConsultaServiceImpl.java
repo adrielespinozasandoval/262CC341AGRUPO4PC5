@@ -42,10 +42,29 @@ public class HorarioConsultaServiceImpl implements HorarioConsultaService {
     public List<HorarioDisponibleResponseDTO> consultarHorariosDisponibles(
             Long idEspecialidad, Long idMedico, Long idSede, LocalDate fecha) {
         DiaSemana dia = fecha != null ? DiaSemana.fromLocalDate(fecha) : null;
-        return horarioMedicoRepository
-                .buscarHorariosDisponibles(idEspecialidad, idMedico, idSede, dia)
-                .stream()
-                .map(horarioMedicoMapper::toDTO)
+        List<HorarioMedico> horarios = horarioMedicoRepository
+                .buscarHorariosDisponibles(idEspecialidad, idMedico, idSede, dia);
+
+        if (fecha == null) {
+            return horarios.stream()
+                    .map(horarioMedicoMapper::toDTO)
+                    .toList();
+        }
+
+        List<Cita> citasActivasFecha = citaRepository.findByFechaCitaAndEstadoActualNot(fecha, EstadoCita.CANCELADA);
+        return horarios.stream()
+                .map(horario -> {
+                    Long medicoId = horario.getMedico().getIdPersona();
+                    Long consultorioId = horario.getConsultorio().getIdConsultorio();
+                    List<LocalTime> horasOcupadas = citasActivasFecha.stream()
+                            .filter(c -> c.getMedico().getIdPersona().equals(medicoId)
+                                    || c.getHorarioMedico().getConsultorio().getIdConsultorio().equals(consultorioId))
+                            .map(Cita::getHoraInicio)
+                            .distinct()
+                            .sorted()
+                            .toList();
+                    return horarioMedicoMapper.toDTO(horario, horasOcupadas);
+                })
                 .toList();
     }
 

@@ -18,5 +18,7 @@ public interface PagoComprobanteService {
 
     ComprobanteResponseDTO obtenerComprobantePorNumero(Long numComprobante);
 
+    List<ComprobanteResponseDTO> listarComprobantes();
+
     List<ComprobanteResponseDTO> listarComprobantesPorDni(String dni);
 }

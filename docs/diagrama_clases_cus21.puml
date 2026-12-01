@@ -1,5 +1,5 @@
 @startuml DiagramaClases_SIGCAP_CUS21
-title SIGCAP - Diagrama de Clases de Diseno (CUS 2.1 Registrar Cita Medica, CUS 2.2 y CUS 2.3)
+title SIGCAP - Diagrama de Clases de Diseno (CUS 2.1, CUS 4.0 y CUS 5.0)
 
 skinparam classAttributeIconSize 0
 skinparam packageStyle rectangle
@@ -8,10 +8,22 @@ package "controller (MVC / BFF REST)" {
   class CitaController {
     - registroCitaFacade : RegistroCitaFacade
     - citaRegistroService : CitaRegistroService
+    - derivacionCitaService : DerivacionCitaService
     + registrarCita(request : RegistrarCitaRequestDTO) : ResponseEntity<ResumenRegistroCitaResponseDTO>
     + listarCitas() : ResponseEntity<List<CitaResponseDTO>>
+    + listarCitasPendientesDerivacion() : ResponseEntity<List<CitaResponseDTO>>
     + obtenerCitaPorCodigo(codigoCita : Long) : ResponseEntity<CitaResponseDTO>
     + listarCitasPorDni(dni : String) : ResponseEntity<List<CitaResponseDTO>>
+    + derivarCita(codigoCita : Long) : ResponseEntity<DerivacionCitaResponseDTO>
+  }
+
+  class PagoController {
+    - pagoComprobanteService : PagoComprobanteService
+    + buscarDeudasPendientes(dni : String) : ResponseEntity<ResumenDeudasPendientesResponseDTO>
+    + procesarPago(request : ProcesarPagoRequestDTO) : ResponseEntity<ComprobanteResponseDTO>
+    + listarComprobantes() : ResponseEntity<List<ComprobanteResponseDTO>>
+    + obtenerComprobante(numComprobante : Long) : ResponseEntity<ComprobanteResponseDTO>
+    + listarComprobantesPorDni(dni : String) : ResponseEntity<List<ComprobanteResponseDTO>>
   }
 
   class HorarioMedicoController {
@@ -22,6 +34,7 @@ package "controller (MVC / BFF REST)" {
 
   class DeudaController {
     - deudaGeneracionService : DeudaGeneracionService
+    + obtenerPorId(idDeuda : Long) : ResponseEntity<DeudaResponseDTO>
     + obtenerPorCodigoCita(codigoCita : Long) : ResponseEntity<DeudaResponseDTO>
     + listarPorDniPaciente(dni : String) : ResponseEntity<List<DeudaResponseDTO>>
   }
@@ -50,6 +63,19 @@ package "facade (GoF Facade)" {
   }
 }
 
+package "factory (GoF Factory Method)" {
+  class ComprobanteFactory {
+    - creators : Map<TipoComprobante, ComprobanteCreator>
+    + crearComprobante(...) : Comprobante
+  }
+  interface ComprobanteCreator <<interface>> {
+    + getTipoComprobante() : TipoComprobante
+    + crear(...) : Comprobante
+  }
+  class BoletaCreator
+  class FacturaCreator
+}
+
 package "service (Service Layer + ISP + Strategy)" {
   interface HorarioConsultaService <<interface>> {
     + consultarHorariosDisponibles(...) : List<HorarioDisponibleResponseDTO>
@@ -60,12 +86,14 @@ package "service (Service Layer + ISP + Strategy)" {
   interface CitaRegistroService <<interface>> {
     + registrarCita(...) : Cita
     + listarCitas() : List<CitaResponseDTO>
+    + listarCitasPorEstado(estado : EstadoCita) : List<CitaResponseDTO>
     + obtenerCitaPorCodigo(codigoCita : Long) : CitaResponseDTO
     + listarCitasPorDniPaciente(dni : String) : List<CitaResponseDTO>
   }
 
   interface DeudaGeneracionService <<interface>> {
     + generarDeudaParaCita(cita : Cita) : Deuda
+    + obtenerDeudaPorId(idDeuda : Long) : DeudaResponseDTO
     + obtenerDeudaPorCodigoCita(codigoCita : Long) : DeudaResponseDTO
     + listarDeudasPorDniPaciente(dni : String) : List<DeudaResponseDTO>
   }
@@ -77,10 +105,24 @@ package "service (Service Layer + ISP + Strategy)" {
     + buscarPacientePorDni(dni : String) : PacienteResponseDTO
   }
 
+  interface PagoComprobanteService <<interface>> {
+    + buscarDeudasPendientesPorDni(dni : String) : ResumenDeudasPendientesResponseDTO
+    + procesarPago(request : ProcesarPagoRequestDTO) : ComprobanteResponseDTO
+    + obtenerComprobantePorNumero(numComprobante : Long) : ComprobanteResponseDTO
+    + listarComprobantes() : List<ComprobanteResponseDTO>
+    + listarComprobantesPorDni(dni : String) : List<ComprobanteResponseDTO>
+  }
+
+  interface DerivacionCitaService <<interface>> {
+    + derivarCitaAConsultorio(codigoCita : Long) : DerivacionCitaResponseDTO
+  }
+
   class HorarioConsultaServiceImpl
   class CitaRegistroServiceImpl
   class DeudaGeneracionServiceImpl
   class CatalogoConsultaServiceImpl
+  class PagoComprobanteServiceImpl
+  class DerivacionCitaServiceImpl
 
   interface CalculadorMontoDeudaStrategy <<interface>> {
     + getTipoTarifa() : TipoTarifa
@@ -114,6 +156,7 @@ package "repository (EAA Repository)" {
   interface HorarioMedicoRepository <<interface>>
   interface CitaRepository <<interface>>
   interface DeudaRepository <<interface>>
+  interface ComprobanteRepository <<interface>>
 }
 
 package "model (Dominio Persistente / GRASP Experto y Creador)" {
@@ -127,27 +170,22 @@ package "model (Dominio Persistente / GRASP Experto y Creador)" {
     + getNombreCompleto() : String
   }
 
-  class Paciente {
-  }
-
+  class Paciente
   class Medico {
     - especialidad : Especialidad
   }
-
   class Especialidad {
     - idEspecialidad : Long
     - nombre : String
     - descripcion : String
     - tarifaBase : BigDecimal
   }
-
   class Sede {
     - idSede : Long
     - nombre : String
     - direccion : String
     - telefono : String
   }
-
   class Consultorio {
     - idConsultorio : Long
     - sede : Sede
@@ -155,7 +193,6 @@ package "model (Dominio Persistente / GRASP Experto y Creador)" {
     - piso : Integer
     + obtenerEtiquetaUbicacion() : String
   }
-
   class HorarioMedico {
     - idHorario : Long
     - medico : Medico
@@ -164,11 +201,8 @@ package "model (Dominio Persistente / GRASP Experto y Creador)" {
     - horaInicio : LocalTime
     - horaFin : LocalTime
     - disponible : Boolean
-    + correspondeADia(fecha : LocalDate) : boolean
-    + contieneHora(hora : LocalTime) : boolean
     + estaDisponiblePara(fecha : LocalDate, hora : LocalTime) : boolean
   }
-
   class Cita {
     - codigoCita : Long
     - paciente : Paciente
@@ -179,12 +213,12 @@ package "model (Dominio Persistente / GRASP Experto y Creador)" {
     - motivoServicio : String
     - prioridad : TipoTarifa
     - estadoActual : EstadoCita
-    + estaActiva() : boolean
     + verificarCruce(fecha : LocalDate, hora : LocalTime) : boolean
     + obtenerUbicacionConsultorio() : String
-    + crearDeuda(concepto : String, subtotal : BigDecimal, igv : BigDecimal, montoTotal : BigDecimal) : Deuda
+    + crearDeuda(...) : Deuda
+    + marcarPagada() : void
+    + marcarEnSala() : void
   }
-
   class Deuda {
     - idDeuda : Long
     - cita : Cita
@@ -194,18 +228,44 @@ package "model (Dominio Persistente / GRASP Experto y Creador)" {
     - montoTotal : BigDecimal
     - estadoActual : EstadoDeuda
     + estaPendiente() : boolean
+    + estaCancelada() : boolean
     + marcarCancelado() : void
+  }
+  abstract class Comprobante {
+    - numComprobante : Long
+    - deuda : Deuda
+    - fechaEmision : LocalDate
+    - totalPagado : BigDecimal
+    - tipo : TipoComprobante
+    - metodoPago : MetodoPago
+    + getDocumentoCliente() : String
+    + getSerieCorrelativo() : String
+  }
+  class Boleta {
+    - dni : String
+    + getDocumentoCliente() : String
+    + getSerieCorrelativo() : String
+  }
+  class Factura {
+    - ruc : String
+    + getDocumentoCliente() : String
+    + getSerieCorrelativo() : String
   }
 }
 
 package "dto & mapper (EAA DTO)" {
   class RegistrarCitaRequestDTO
+  class ProcesarPagoRequestDTO
   class ResumenRegistroCitaResponseDTO
+  class ComprobanteResponseDTO
+  class ResumenDeudasPendientesResponseDTO
+  class DerivacionCitaResponseDTO
   class CitaResponseDTO
   class DeudaResponseDTO
   class HorarioDisponibleResponseDTO
   class CitaMapper
   class DeudaMapper
+  class ComprobanteMapper
   class HorarioMedicoMapper
   class CatalogoMapper
 }
@@ -220,9 +280,14 @@ Paciente "1" --> "0..*" Cita : reserva
 Medico "1" --> "0..*" Cita : atiende
 HorarioMedico "0..1" <-- "1" Cita : ocupa
 Cita "1" --> "1" Deuda : genera (Creador)
+Deuda "1" --> "0..1" Comprobante : se cancela mediante
+Comprobante <|-- Boleta
+Comprobante <|-- Factura
 
 CitaController --> RegistroCitaFacade
 CitaController --> CitaRegistroService
+CitaController --> DerivacionCitaService
+PagoController --> PagoComprobanteService
 HorarioMedicoController --> HorarioConsultaService
 DeudaController --> DeudaGeneracionService
 CatalogoController --> CatalogoConsultaService
@@ -238,6 +303,19 @@ HorarioConsultaService <|.. HorarioConsultaServiceImpl
 CitaRegistroService <|.. CitaRegistroServiceImpl
 DeudaGeneracionService <|.. DeudaGeneracionServiceImpl
 CatalogoConsultaService <|.. CatalogoConsultaServiceImpl
+PagoComprobanteService <|.. PagoComprobanteServiceImpl
+DerivacionCitaService <|.. DerivacionCitaServiceImpl
+
+PagoComprobanteServiceImpl --> ComprobanteFactory
+PagoComprobanteServiceImpl --> ComprobanteRepository
+PagoComprobanteServiceImpl --> DeudaRepository
+PagoComprobanteServiceImpl --> CitaRepository
+DerivacionCitaServiceImpl --> CitaRepository
+DerivacionCitaServiceImpl --> DeudaRepository
+
+ComprobanteFactory --> ComprobanteCreator
+ComprobanteCreator <|.. BoletaCreator
+ComprobanteCreator <|.. FacturaCreator
 
 DeudaGeneracionServiceImpl --> CalculadorMontoDeudaStrategy
 CalculadorMontoDeudaStrategy <|.. CalculoTarifaNormalIGVStrategy

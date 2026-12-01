@@ -37,6 +37,15 @@ public interface ComprobanteRepository extends JpaRepository<Comprobante, Long> 
             JOIN FETCH comp.deuda d
             JOIN FETCH d.cita c
             JOIN FETCH c.paciente p
+            ORDER BY comp.numComprobante DESC
+            """)
+    List<Comprobante> findAllWithDetalle();
+
+    @Query("""
+            SELECT comp FROM Comprobante comp
+            JOIN FETCH comp.deuda d
+            JOIN FETCH d.cita c
+            JOIN FETCH c.paciente p
             WHERE p.dni = :dni
             ORDER BY comp.numComprobante DESC
             """)

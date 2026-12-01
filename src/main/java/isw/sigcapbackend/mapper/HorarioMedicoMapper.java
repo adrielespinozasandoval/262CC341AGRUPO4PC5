@@ -8,10 +8,17 @@ import isw.sigcapbackend.model.Medico;
 import isw.sigcapbackend.model.Sede;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalTime;
+import java.util.List;
+
 @Component
 public class HorarioMedicoMapper {
 
     public HorarioDisponibleResponseDTO toDTO(HorarioMedico horario) {
+        return toDTO(horario, List.of());
+    }
+
+    public HorarioDisponibleResponseDTO toDTO(HorarioMedico horario, List<LocalTime> horasOcupadas) {
         if (horario == null) {
             return null;
         }
@@ -37,6 +44,7 @@ public class HorarioMedicoMapper {
                 .numeroConsultorio(consultorio.getNumero())
                 .pisoConsultorio(consultorio.getPiso())
                 .ubicacionConsultorio(consultorio.obtenerEtiquetaUbicacion())
+                .horasOcupadas(horasOcupadas != null ? horasOcupadas : List.of())
                 .build();
     }
 }

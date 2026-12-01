@@ -5,6 +5,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import isw.sigcapbackend.dto.response.HorarioDisponibleResponseDTO;
 import isw.sigcapbackend.dto.response.VerificacionDisponibilidadResponseDTO;
 import isw.sigcapbackend.service.HorarioConsultaService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -24,6 +26,8 @@ import java.util.List;
 @Tag(name = "CUS 2.3 - Consultar Horarios", description = "Consulta de bloques horarios medicos y verificacion de cruces")
 public class HorarioMedicoController {
 
+    private final Logger logger = LoggerFactory.getLogger(this.getClass());
+
     private final HorarioConsultaService horarioConsultaService;
 
     public HorarioMedicoController(HorarioConsultaService horarioConsultaService) {
@@ -37,6 +41,8 @@ public class HorarioMedicoController {
             @RequestParam(required = false) Long idMedico,
             @RequestParam(required = false) Long idSede,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha) {
+        logger.info(">consultarHorariosDisponibles idEspecialidad={} idMedico={} idSede={} fecha={}",
+                idEspecialidad, idMedico, idSede, fecha);
         return ResponseEntity.ok(
                 horarioConsultaService.consultarHorariosDisponibles(idEspecialidad, idMedico, idSede, fecha));
     }
@@ -47,6 +53,7 @@ public class HorarioMedicoController {
             @PathVariable Long idHorario,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime horaInicio) {
+        logger.info(">verificarDisponibilidad idHorario={} fecha={} horaInicio={}", idHorario, fecha, horaInicio);
         return ResponseEntity.ok(horarioConsultaService.verificarDisponibilidad(idHorario, fecha, horaInicio));
     }
 }

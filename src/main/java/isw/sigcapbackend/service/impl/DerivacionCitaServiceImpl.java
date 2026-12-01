@@ -6,7 +6,6 @@ import isw.sigcapbackend.exception.ReglaNegocioException;
 import isw.sigcapbackend.model.Cita;
 import isw.sigcapbackend.model.Deuda;
 import isw.sigcapbackend.model.enums.EstadoCita;
-import isw.sigcapbackend.model.enums.EstadoDeuda;
 import isw.sigcapbackend.repository.CitaRepository;
 import isw.sigcapbackend.repository.DeudaRepository;
 import isw.sigcapbackend.service.DerivacionCitaService;
@@ -34,6 +33,9 @@ public class DerivacionCitaServiceImpl implements DerivacionCitaService {
         if (!cita.estaActiva()) {
             throw new ReglaNegocioException("No se puede derivar una cita cancelada.");
         }
+        if (cita.getEstadoActual() == EstadoCita.EN_SALA) {
+            throw new ReglaNegocioException("La cita #" + codigoCita + " ya fue derivada a consultorio.");
+        }
         if (cita.getEstadoActual() == EstadoCita.ATENDIDA) {
             throw new ReglaNegocioException("La cita #" + codigoCita + " ya fue atendida.");
         }
@@ -43,7 +45,7 @@ public class DerivacionCitaServiceImpl implements DerivacionCitaService {
                         "No existe deuda asociada a la cita #" + codigoCita));
 
         // Restriccion #8 de la Arquitectura 4+1: toda cita debe estar pagada antes de derivar
-        if (deuda.getEstadoActual() != EstadoDeuda.CANCELADO) {
+        if (!deuda.estaCancelada()) {
             throw new ReglaNegocioException(
                     "No se puede derivar la cita #" + codigoCita
                             + ": la deuda se encuentra en estado " + deuda.getEstadoActual() + ".");

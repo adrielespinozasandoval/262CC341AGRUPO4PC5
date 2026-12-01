@@ -93,6 +93,9 @@ public class PagoComprobanteServiceImpl implements PagoComprobanteService {
         }
 
         Cita cita = deuda.getCita();
+        if (!cita.estaActiva()) {
+            throw new ReglaNegocioException("No se puede procesar el pago de una cita cancelada.");
+        }
         String documento = request.getDocumentoCliente();
         if (request.getTipoComprobante() == TipoComprobante.BOLETA
                 && (documento == null || documento.isBlank())) {
@@ -126,6 +129,14 @@ public class PagoComprobanteServiceImpl implements PagoComprobanteService {
                 .orElseThrow(() -> new RecursoNoEncontradoException(
                         "No se encontro el comprobante numero: " + numComprobante));
         return comprobanteMapper.toDTO(comprobante);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ComprobanteResponseDTO> listarComprobantes() {
+        return comprobanteRepository.findAllWithDetalle().stream()
+                .map(comprobanteMapper::toDTO)
+                .toList();
     }
 
     @Override

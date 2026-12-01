@@ -1,6 +1,9 @@
-# SIGCAP Backend — CUS 2.1 Registrar Cita Médica
+# SIGCAP Backend — CUS 2.1, CUS 4.0 y CUS 5.0
 
-Backend en **Spring Boot 4.0.9** (Java 21 + PostgreSQL 15 + Spring Data JPA + Lombok + SpringDoc OpenAPI) para el **Sistema de Gestión de Citas y Atención Psicológica (SIGCAP)**, implementado para el caso de uso **CUS 2.1 Registrar Cita Médica** (incluye **CUS 2.3 Consultar Horarios** y **CUS 2.2 Generar Deuda**).
+Backend en **Spring Boot 4.0.9** (Java 21 + PostgreSQL 15 + Spring Data JPA + Lombok + SpringDoc OpenAPI 3) para el **Sistema de Gestión de Citas y Atención Psicológica (SIGCAP)**, implementando:
+- **CUS 2.1 Registrar Cita Médica** (incluye **CUS 2.3 Consultar Horarios** y **CUS 2.2 Generar Deuda**)
+- **CUS 4.0 Procesar Pago y Comprobante** (incluye **CUS 4.1 Buscar Deuda**, con Factory Method para **Boleta** y **Factura**)
+- **CUS 5.0 Derivar Cita a Consultorio** (validando pago cancelado según Restricción #8)
 
 ## Requisitos
 - **JDK 21+** (probado con JDK 24 estableciendo `JAVA_HOME`)
@@ -30,19 +33,31 @@ $env:JAVA_HOME = "C:\Program Files\Java\jdk-24"
 - **Swagger UI:** `http://localhost:8080/docs`
 - **OpenAPI JSON:** `http://localhost:8080/v3/api-docs`
 
-## Ejemplo de solicitud `POST /api/v1/citas`
+## Flujo rápido de prueba (CUS 2.1 -> CUS 4.1 -> CUS 4.0 -> CUS 5.0)
+1. **Registrar cita (`POST /api/v1/citas`):**
 ```json
 {
   "dniPaciente": "71234567",
   "idHorario": 1,
   "idSede": 1,
-  "fechaCita": "2026-11-23",
+  "fechaCita": "2026-12-07",
   "horaInicio": "09:30:00",
   "motivoServicio": "Primera consulta psicologica",
   "prioridad": "NORMAL"
 }
 ```
+2. **Buscar deudas pendientes (`GET /api/v1/pagos/deudas/pendientes/71234567`)**
+3. **Procesar pago (`POST /api/v1/pagos`):**
+```json
+{
+  "idDeuda": 1,
+  "montoRecibido": 200.00,
+  "metodoPago": "EFECTIVO",
+  "tipoComprobante": "BOLETA"
+}
+```
+4. **Derivar cita a consultorio (`PATCH /api/v1/citas/1/derivar`)**
 
 ## Documentación de arquitectura y patrones
-- [Arquitectura, correcciones y los 13 patrones](docs/ARQUITECTURA_Y_PATRONES_CUS21.md)
+- [Arquitectura, correcciones y patrones (CUS 2.1, 4.0 y 5.0)](docs/ARQUITECTURA_Y_PATRONES_CUS21.md)
 - [Diagrama de Clases UML (PlantUML)](docs/diagrama_clases_cus21.puml)

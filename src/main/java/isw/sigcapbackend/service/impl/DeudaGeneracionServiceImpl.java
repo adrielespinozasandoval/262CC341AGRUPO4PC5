@@ -63,6 +63,15 @@ public class DeudaGeneracionServiceImpl implements DeudaGeneracionService {
 
     @Override
     @Transactional(readOnly = true)
+    public DeudaResponseDTO obtenerDeudaPorId(Long idDeuda) {
+        Deuda deuda = deudaRepository.findByIdWithDetalle(idDeuda)
+                .orElseThrow(() -> new RecursoNoEncontradoException(
+                        "No se encontro la deuda con ID=" + idDeuda));
+        return deudaMapper.toDTO(deuda);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public DeudaResponseDTO obtenerDeudaPorCodigoCita(Long codigoCita) {
         Deuda deuda = deudaRepository.findByCitaCodigoCita(codigoCita)
                 .orElseThrow(() -> new RecursoNoEncontradoException(
