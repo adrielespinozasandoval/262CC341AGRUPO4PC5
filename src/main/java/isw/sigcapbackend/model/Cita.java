@@ -82,6 +82,10 @@ public class Cita {
         return estadoActual != EstadoCita.CANCELADA;
     }
 
+    public boolean puedeModificarseOCancelarse() {
+        return this.estadoActual == EstadoCita.EN_ESPERA_DE_PAGO;
+    }
+
     public boolean verificarCruce(LocalDate fecha, LocalTime hora) {
         if (!estaActiva() || fecha == null || hora == null) {
             return false;
@@ -116,5 +120,9 @@ public class Cita {
 
     public void marcarEnSala() {
         this.estadoActual = EstadoCita.EN_SALA;
+    }
+
+    public void marcarCancelada() {
+        this.estadoActual = EstadoCita.CANCELADA;
     }
 }

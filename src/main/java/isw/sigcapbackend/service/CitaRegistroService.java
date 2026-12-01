@@ -30,5 +30,9 @@ public interface CitaRegistroService {
 
     CitaResponseDTO obtenerCitaPorCodigo(Long codigoCita);
 
+    Cita obtenerEntidadPorCodigo(Long codigoCita);
+
+    Cita actualizarCita(Cita cita);
+
     List<CitaResponseDTO> listarCitasPorDniPaciente(String dni);
 }

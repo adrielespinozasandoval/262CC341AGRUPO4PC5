@@ -73,7 +73,7 @@ public class HorarioConsultaServiceImpl implements HorarioConsultaService {
             Long idHorario, LocalDate fecha, LocalTime horaInicio) {
         HorarioMedico horario = obtenerHorarioOError(idHorario);
 
-        Optional<String> conflicto = detectarMotivoNoDisponible(horario, fecha, horaInicio, null);
+        Optional<String> conflicto = detectarMotivoNoDisponible(horario, fecha, horaInicio, null, null);
         boolean disponible = conflicto.isEmpty();
         String motivo = conflicto.orElse("Bloque horario disponible en "
                 + horario.getConsultorio().getSede().getNombre()
@@ -91,6 +91,17 @@ public class HorarioConsultaServiceImpl implements HorarioConsultaService {
     @Override
     public HorarioMedico validarYVerificarCruces(
             Long idHorario, Long idSedeOpcional, Long idPaciente, LocalDate fecha, LocalTime horaInicio) {
+        return validarYVerificarCruces(idHorario, idSedeOpcional, idPaciente, fecha, horaInicio, null);
+    }
+
+    @Override
+    public HorarioMedico validarYVerificarCruces(
+            Long idHorario,
+            Long idSedeOpcional,
+            Long idPaciente,
+            LocalDate fecha,
+            LocalTime horaInicio,
+            Long codigoCitaExcluida) {
         HorarioMedico horario = obtenerHorarioOError(idHorario);
 
         if (idSedeOpcional != null
@@ -99,7 +110,8 @@ public class HorarioConsultaServiceImpl implements HorarioConsultaService {
                     "El horario seleccionado no pertenece a la sede indicada (idSede=" + idSedeOpcional + ").");
         }
 
-        Optional<String> conflicto = detectarMotivoNoDisponible(horario, fecha, horaInicio, idPaciente);
+        Optional<String> conflicto = detectarMotivoNoDisponible(
+                horario, fecha, horaInicio, idPaciente, codigoCitaExcluida);
         if (conflicto.isPresent()) {
             throw new ConflictoHorarioException(conflicto.get());
         }
@@ -113,7 +125,11 @@ public class HorarioConsultaServiceImpl implements HorarioConsultaService {
     }
 
     private Optional<String> detectarMotivoNoDisponible(
-            HorarioMedico horario, LocalDate fecha, LocalTime horaInicio, Long idPacienteOpcional) {
+            HorarioMedico horario,
+            LocalDate fecha,
+            LocalTime horaInicio,
+            Long idPacienteOpcional,
+            Long codigoCitaExcluida) {
         if (!Boolean.TRUE.equals(horario.getDisponible())) {
             return Optional.of("El bloque horario medico se encuentra inhabilitado.");
         }
@@ -129,7 +145,7 @@ public class HorarioConsultaServiceImpl implements HorarioConsultaService {
         Long idMedico = horario.getMedico().getIdPersona();
         List<Cita> citasMedico = citaRepository.findByMedicoIdPersonaAndFechaCitaAndEstadoActualNot(
                 idMedico, fecha, EstadoCita.CANCELADA);
-        if (citasMedico.stream().anyMatch(c -> c.verificarCruce(fecha, horaInicio))) {
+        if (citasMedico.stream().anyMatch(c -> hayCruce(c, fecha, horaInicio, codigoCitaExcluida))) {
             return Optional.of("El psicologo " + horario.getMedico().getNombreCompleto()
                     + " ya tiene una cita registrada para el " + fecha + " a las " + horaInicio + ".");
         }
@@ -138,7 +154,7 @@ public class HorarioConsultaServiceImpl implements HorarioConsultaService {
         List<Cita> citasConsultorio = citaRepository
                 .findByHorarioMedicoConsultorioIdConsultorioAndFechaCitaAndEstadoActualNot(
                         idConsultorio, fecha, EstadoCita.CANCELADA);
-        if (citasConsultorio.stream().anyMatch(c -> c.verificarCruce(fecha, horaInicio))) {
+        if (citasConsultorio.stream().anyMatch(c -> hayCruce(c, fecha, horaInicio, codigoCitaExcluida))) {
             return Optional.of("El " + horario.getConsultorio().obtenerEtiquetaUbicacion()
                     + " ya se encuentra ocupado para el " + fecha + " a las " + horaInicio + ".");
         }
@@ -146,11 +162,16 @@ public class HorarioConsultaServiceImpl implements HorarioConsultaService {
         if (idPacienteOpcional != null) {
             List<Cita> citasPaciente = citaRepository.findByPacienteIdPersonaAndFechaCitaAndEstadoActualNot(
                     idPacienteOpcional, fecha, EstadoCita.CANCELADA);
-            if (citasPaciente.stream().anyMatch(c -> c.verificarCruce(fecha, horaInicio))) {
+            if (citasPaciente.stream().anyMatch(c -> hayCruce(c, fecha, horaInicio, codigoCitaExcluida))) {
                 return Optional.of("El paciente ya tiene otra cita registrada para el "
                         + fecha + " a las " + horaInicio + ".");
             }
         }
         return Optional.empty();
+    }
+
+    private boolean hayCruce(Cita cita, LocalDate fecha, LocalTime horaInicio, Long codigoCitaExcluida) {
+        return (codigoCitaExcluida == null || !codigoCitaExcluida.equals(cita.getCodigoCita()))
+                && cita.verificarCruce(fecha, horaInicio);
     }
 }

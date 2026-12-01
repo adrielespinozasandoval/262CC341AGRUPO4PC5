@@ -13,6 +13,10 @@ public interface DeudaGeneracionService {
 
     Deuda generarDeudaParaCita(Cita cita);
 
+    Deuda recalcularDeudaParaCita(Cita cita);
+
+    Deuda anularDeudaPorCita(Long codigoCita);
+
     DeudaResponseDTO obtenerDeudaPorId(Long idDeuda);
 
     DeudaResponseDTO obtenerDeudaPorCodigoCita(Long codigoCita);

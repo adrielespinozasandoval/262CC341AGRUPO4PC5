@@ -25,6 +25,8 @@ public interface CitaRepository extends JpaRepository<Cita, Long> {
 
     List<Cita> findByFechaCitaAndEstadoActualNot(LocalDate fechaCita, EstadoCita estadoExcluido);
 
+    boolean existsByPacienteIdPersona(Long idPaciente);
+
     @Query("""
             SELECT c FROM Cita c
             JOIN FETCH c.paciente p

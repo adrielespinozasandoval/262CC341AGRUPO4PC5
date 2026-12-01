@@ -70,10 +70,21 @@ public class CitaRegistroServiceImpl implements CitaRegistroService {
     @Override
     @Transactional(readOnly = true)
     public CitaResponseDTO obtenerCitaPorCodigo(Long codigoCita) {
-        Cita cita = citaRepository.findByCodigoCitaConDetalles(codigoCita)
+        return citaMapper.toDTO(obtenerEntidadPorCodigo(codigoCita));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Cita obtenerEntidadPorCodigo(Long codigoCita) {
+        return citaRepository.findByCodigoCitaConDetalles(codigoCita)
                 .orElseThrow(() -> new RecursoNoEncontradoException(
                         "No se encontro la cita con codigo=" + codigoCita));
-        return citaMapper.toDTO(cita);
+    }
+
+    @Override
+    @Transactional
+    public Cita actualizarCita(Cita cita) {
+        return citaRepository.save(cita);
     }
 
     @Override

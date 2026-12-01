@@ -70,4 +70,15 @@ public class Deuda {
     public void marcarCancelado() {
         this.estadoActual = EstadoDeuda.CANCELADO;
     }
+
+    public void marcarAnulada() {
+        this.estadoActual = EstadoDeuda.ANULADO;
+    }
+
+    public void actualizarCalculo(String concepto, BigDecimal subtotal, BigDecimal igv, BigDecimal montoTotal) {
+        this.concepto = concepto;
+        this.subtotal = subtotal;
+        this.igv = igv;
+        this.montoTotal = montoTotal;
+    }
 }

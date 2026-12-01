@@ -110,4 +110,43 @@ class DomainExpertTest {
         assertTrue(deuda.estaPendiente());
         assertEquals(cita, deuda.getCita());
     }
+
+    @Test
+    void citaYDeudaPermitenCancelarAnularYActualizarCalculoSinCruces() {
+        LocalDate proximoLunes = LocalDate.now().with(TemporalAdjusters.next(DayOfWeek.MONDAY));
+        Cita cita = Cita.builder()
+                .codigoCita(20L)
+                .fechaCita(proximoLunes)
+                .horaInicio(LocalTime.of(10, 0))
+                .prioridad(TipoTarifa.NORMAL)
+                .estadoActual(EstadoCita.EN_ESPERA_DE_PAGO)
+                .build();
+
+        assertTrue(cita.puedeModificarseOCancelarse());
+        assertTrue(cita.verificarCruce(proximoLunes, LocalTime.of(10, 0)));
+
+        Deuda deuda = cita.crearDeuda(
+                "Consulta Psicologica - Cita #20",
+                new BigDecimal("127.12"),
+                new BigDecimal("22.88"),
+                new BigDecimal("150.00"));
+
+        deuda.actualizarCalculo(
+                "Consulta Psicologica (PREFERENTE) - Cita #20",
+                new BigDecimal("146.19"),
+                new BigDecimal("26.31"),
+                new BigDecimal("172.50"));
+        assertEquals(new BigDecimal("172.50"), deuda.getMontoTotal());
+
+        cita.marcarCancelada();
+        deuda.marcarAnulada();
+
+        assertFalse(cita.estaActiva());
+        assertFalse(cita.puedeModificarseOCancelarse());
+        assertFalse(cita.verificarCruce(proximoLunes, LocalTime.of(10, 0)));
+        assertEquals(EstadoCita.CANCELADA, cita.getEstadoActual());
+        assertEquals(EstadoDeuda.ANULADO, deuda.getEstadoActual());
+        assertFalse(deuda.estaPendiente());
+        assertFalse(deuda.estaCancelada());
+    }
 }

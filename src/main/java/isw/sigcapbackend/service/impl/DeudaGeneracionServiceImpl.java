@@ -41,17 +41,8 @@ public class DeudaGeneracionServiceImpl implements DeudaGeneracionService {
     @Override
     @Transactional
     public Deuda generarDeudaParaCita(Cita cita) {
-        Especialidad especialidad = cita.getMedico().getEspecialidad();
-        TipoTarifa tipoTarifa = cita.getPrioridad() != null ? cita.getPrioridad() : TipoTarifa.NORMAL;
-
-        CalculadorMontoDeudaStrategy estrategia = estrategiasPorTipo.get(tipoTarifa);
-        if (estrategia == null) {
-            throw new ReglaNegocioException("No existe estrategia de calculo para la tarifa: " + tipoTarifa);
-        }
-
-        ResultadoCalculoDeuda calculo = estrategia.calcular(especialidad.getTarifaBase());
-        String concepto = String.format("Consulta Psicologica - %s (%s) - Cita #%d",
-                especialidad.getNombre(), calculo.detalleCalculo(), cita.getCodigoCita());
+        ResultadoCalculoDeuda calculo = calcularParaCita(cita);
+        String concepto = construirConcepto(cita, calculo);
 
         Deuda nuevaDeuda = cita.crearDeuda(
                 concepto,
@@ -59,6 +50,56 @@ public class DeudaGeneracionServiceImpl implements DeudaGeneracionService {
                 calculo.igv(),
                 calculo.montoTotal());
         return deudaRepository.save(nuevaDeuda);
+    }
+
+    @Override
+    @Transactional
+    public Deuda recalcularDeudaParaCita(Cita cita) {
+        Deuda deuda = obtenerDeudaEntidadPorCita(cita.getCodigoCita());
+        if (!deuda.estaPendiente()) {
+            throw new ReglaNegocioException(
+                    "Solo se puede recalcular una deuda pendiente. Estado actual: " + deuda.getEstadoActual());
+        }
+
+        ResultadoCalculoDeuda calculo = calcularParaCita(cita);
+        String concepto = construirConcepto(cita, calculo);
+        deuda.actualizarCalculo(concepto, calculo.subtotal(), calculo.igv(), calculo.montoTotal());
+        return deudaRepository.save(deuda);
+    }
+
+    @Override
+    @Transactional
+    public Deuda anularDeudaPorCita(Long codigoCita) {
+        Deuda deuda = obtenerDeudaEntidadPorCita(codigoCita);
+        if (!deuda.estaPendiente()) {
+            throw new ReglaNegocioException(
+                    "Solo se puede anular una deuda pendiente. Estado actual: " + deuda.getEstadoActual());
+        }
+        deuda.marcarAnulada();
+        return deudaRepository.save(deuda);
+    }
+
+    private Deuda obtenerDeudaEntidadPorCita(Long codigoCita) {
+        return deudaRepository.findByCitaCodigoCita(codigoCita)
+                .orElseThrow(() -> new RecursoNoEncontradoException(
+                        "No se encontro una deuda asociada a la cita con codigo=" + codigoCita));
+    }
+
+    private ResultadoCalculoDeuda calcularParaCita(Cita cita) {
+        Especialidad especialidad = cita.getMedico().getEspecialidad();
+        TipoTarifa tipoTarifa = cita.getPrioridad() != null ? cita.getPrioridad() : TipoTarifa.NORMAL;
+
+        CalculadorMontoDeudaStrategy estrategia = estrategiasPorTipo.get(tipoTarifa);
+        if (estrategia == null) {
+            throw new ReglaNegocioException("No existe estrategia de calculo para la tarifa: " + tipoTarifa);
+        }
+        return estrategia.calcular(especialidad.getTarifaBase());
+    }
+
+    private String construirConcepto(Cita cita, ResultadoCalculoDeuda calculo) {
+        Especialidad especialidad = cita.getMedico().getEspecialidad();
+        return String.format("Consulta Psicologica - %s (%s) - Cita #%d",
+                especialidad.getNombre(), calculo.detalleCalculo(), cita.getCodigoCita());
     }
 
     @Override

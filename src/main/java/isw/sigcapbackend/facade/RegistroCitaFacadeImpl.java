@@ -1,6 +1,7 @@
 package isw.sigcapbackend.facade;
 
 import isw.sigcapbackend.dto.request.RegistrarCitaRequestDTO;
+import isw.sigcapbackend.dto.request.ReprogramarCitaRequestDTO;
 import isw.sigcapbackend.dto.response.CitaResponseDTO;
 import isw.sigcapbackend.dto.response.DeudaResponseDTO;
 import isw.sigcapbackend.dto.response.ResumenRegistroCitaResponseDTO;
@@ -86,6 +87,92 @@ public class RegistroCitaFacadeImpl implements RegistroCitaFacade {
                 citaDTO.getUbicacionConsultorio(),
                 deudaDTO.getIdDeuda(),
                 deudaDTO.getMontoTotal(),
+                deudaDTO.getEstadoActual());
+
+        return ResumenRegistroCitaResponseDTO.builder()
+                .cita(citaDTO)
+                .deuda(deudaDTO)
+                .mensajeConfirmacion(mensajeConfirmacion)
+                .build();
+    }
+
+    @Override
+    @Transactional
+    public ResumenRegistroCitaResponseDTO reprogramarCitaMedica(Long codigoCita, ReprogramarCitaRequestDTO request) {
+        Cita cita = citaRegistroService.obtenerEntidadPorCodigo(codigoCita);
+        if (!cita.puedeModificarseOCancelarse()) {
+            throw new ReglaNegocioException(
+                    "Solo se pueden reprogramar citas en estado EN_ESPERA_DE_PAGO. Estado actual: "
+                            + cita.getEstadoActual());
+        }
+
+        // 1. CUS 2.3: validar nuevo horario y cruces excluyendo la cita actual
+        HorarioMedico nuevoHorario = horarioConsultaService.validarYVerificarCruces(
+                request.getIdHorario(),
+                request.getIdSede(),
+                cita.getPaciente().getIdPersona(),
+                request.getFechaCita(),
+                request.getHoraInicio(),
+                codigoCita);
+
+        // 2. CUS 2.1: actualizar datos de la cita
+        cita.setHorarioMedico(nuevoHorario);
+        cita.setMedico(nuevoHorario.getMedico());
+        cita.setFechaCita(request.getFechaCita());
+        cita.setHoraInicio(request.getHoraInicio());
+        if (request.getMotivoServicio() != null) {
+            cita.setMotivoServicio(request.getMotivoServicio());
+        }
+        if (request.getPrioridad() != null) {
+            cita.setPrioridad(request.getPrioridad());
+        }
+        Cita citaActualizada = citaRegistroService.actualizarCita(cita);
+
+        // 3. CUS 2.2: recalcular la deuda pendiente segun nueva especialidad/prioridad
+        Deuda deudaActualizada = deudaGeneracionService.recalcularDeudaParaCita(citaActualizada);
+
+        CitaResponseDTO citaDTO = citaMapper.toDTO(citaActualizada);
+        DeudaResponseDTO deudaDTO = deudaMapper.toDTO(deudaActualizada);
+        String mensajeConfirmacion = String.format(
+                "Cita #%d reprogramada para el %s a las %s en %s (%s). Deuda #%d actualizada a S/ %.2f (%s).",
+                citaDTO.getCodigoCita(),
+                citaDTO.getFechaCita(),
+                citaDTO.getHoraInicio(),
+                citaDTO.getNombreSede(),
+                citaDTO.getUbicacionConsultorio(),
+                deudaDTO.getIdDeuda(),
+                deudaDTO.getMontoTotal(),
+                deudaDTO.getEstadoActual());
+
+        return ResumenRegistroCitaResponseDTO.builder()
+                .cita(citaDTO)
+                .deuda(deudaDTO)
+                .mensajeConfirmacion(mensajeConfirmacion)
+                .build();
+    }
+
+    @Override
+    @Transactional
+    public ResumenRegistroCitaResponseDTO cancelarCitaMedica(Long codigoCita) {
+        Cita cita = citaRegistroService.obtenerEntidadPorCodigo(codigoCita);
+        if (!cita.puedeModificarseOCancelarse()) {
+            throw new ReglaNegocioException(
+                    "Solo se pueden cancelar citas en estado EN_ESPERA_DE_PAGO. Estado actual: "
+                            + cita.getEstadoActual());
+        }
+
+        cita.marcarCancelada();
+        Cita citaCancelada = citaRegistroService.actualizarCita(cita);
+        Deuda deudaAnulada = deudaGeneracionService.anularDeudaPorCita(codigoCita);
+
+        CitaResponseDTO citaDTO = citaMapper.toDTO(citaCancelada);
+        DeudaResponseDTO deudaDTO = deudaMapper.toDTO(deudaAnulada);
+        String mensajeConfirmacion = String.format(
+                "Cita #%d cancelada correctamente y bloque horario (%s %s) liberado. Deuda #%d marcada como %s.",
+                citaDTO.getCodigoCita(),
+                citaDTO.getFechaCita(),
+                citaDTO.getHoraInicio(),
+                deudaDTO.getIdDeuda(),
                 deudaDTO.getEstadoActual());
 
         return ResumenRegistroCitaResponseDTO.builder()

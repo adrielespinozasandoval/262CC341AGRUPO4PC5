@@ -15,6 +15,19 @@ package "controller (MVC / BFF REST)" {
     + obtenerCitaPorCodigo(codigoCita : Long) : ResponseEntity<CitaResponseDTO>
     + listarCitasPorDni(dni : String) : ResponseEntity<List<CitaResponseDTO>>
     + derivarCita(codigoCita : Long) : ResponseEntity<DerivacionCitaResponseDTO>
+    + reprogramarCita(codigoCita : Long, request : ReprogramarCitaRequestDTO) : ResponseEntity<ResumenRegistroCitaResponseDTO>
+    + cancelarCita(codigoCita : Long) : ResponseEntity<ResumenRegistroCitaResponseDTO>
+    + eliminarLogicamenteCita(codigoCita : Long) : ResponseEntity<ResumenRegistroCitaResponseDTO>
+  }
+
+  class PacienteController {
+    - pacienteService : PacienteService
+    + listarPacientes() : ResponseEntity<List<PacienteResponseDTO>>
+    + obtenerPacientePorId(idPaciente : Long) : ResponseEntity<PacienteResponseDTO>
+    + buscarPacientePorDni(dni : String) : ResponseEntity<PacienteResponseDTO>
+    + registrarPaciente(request : PacienteRequestDTO) : ResponseEntity<PacienteResponseDTO>
+    + actualizarPaciente(idPaciente : Long, request : PacienteRequestDTO) : ResponseEntity<PacienteResponseDTO>
+    + eliminarPaciente(idPaciente : Long) : ResponseEntity<Void>
   }
 
   class PagoController {
@@ -51,6 +64,8 @@ package "controller (MVC / BFF REST)" {
 package "facade (GoF Facade)" {
   interface RegistroCitaFacade <<interface>> {
     + registrarCitaMedica(request : RegistrarCitaRequestDTO) : ResumenRegistroCitaResponseDTO
+    + reprogramarCitaMedica(codigoCita : Long, request : ReprogramarCitaRequestDTO) : ResumenRegistroCitaResponseDTO
+    + cancelarCitaMedica(codigoCita : Long) : ResumenRegistroCitaResponseDTO
   }
 
   class RegistroCitaFacadeImpl {
@@ -60,6 +75,8 @@ package "facade (GoF Facade)" {
     - deudaGeneracionService : DeudaGeneracionService
     - citaSujetoObservable : CitaSujetoObservable
     + registrarCitaMedica(request : RegistrarCitaRequestDTO) : ResumenRegistroCitaResponseDTO
+    + reprogramarCitaMedica(codigoCita : Long, request : ReprogramarCitaRequestDTO) : ResumenRegistroCitaResponseDTO
+    + cancelarCitaMedica(codigoCita : Long) : ResumenRegistroCitaResponseDTO
   }
 }
 
@@ -88,11 +105,15 @@ package "service (Service Layer + ISP + Strategy)" {
     + listarCitas() : List<CitaResponseDTO>
     + listarCitasPorEstado(estado : EstadoCita) : List<CitaResponseDTO>
     + obtenerCitaPorCodigo(codigoCita : Long) : CitaResponseDTO
+    + obtenerEntidadPorCodigo(codigoCita : Long) : Cita
+    + actualizarCita(cita : Cita) : Cita
     + listarCitasPorDniPaciente(dni : String) : List<CitaResponseDTO>
   }
 
   interface DeudaGeneracionService <<interface>> {
     + generarDeudaParaCita(cita : Cita) : Deuda
+    + recalcularDeudaParaCita(cita : Cita) : Deuda
+    + anularDeudaPorCita(codigoCita : Long) : Deuda
     + obtenerDeudaPorId(idDeuda : Long) : DeudaResponseDTO
     + obtenerDeudaPorCodigoCita(codigoCita : Long) : DeudaResponseDTO
     + listarDeudasPorDniPaciente(dni : String) : List<DeudaResponseDTO>
@@ -103,6 +124,15 @@ package "service (Service Layer + ISP + Strategy)" {
     + listarEspecialidades() : List<EspecialidadResponseDTO>
     + listarMedicos(idEspecialidad : Long) : List<MedicoResponseDTO>
     + buscarPacientePorDni(dni : String) : PacienteResponseDTO
+  }
+
+  interface PacienteService <<interface>> {
+    + listarPacientes() : List<PacienteResponseDTO>
+    + obtenerPacientePorId(idPaciente : Long) : PacienteResponseDTO
+    + buscarPacientePorDni(dni : String) : PacienteResponseDTO
+    + registrarPaciente(request : PacienteRequestDTO) : PacienteResponseDTO
+    + actualizarPaciente(idPaciente : Long, request : PacienteRequestDTO) : PacienteResponseDTO
+    + eliminarPaciente(idPaciente : Long) : void
   }
 
   interface PagoComprobanteService <<interface>> {
@@ -121,6 +151,7 @@ package "service (Service Layer + ISP + Strategy)" {
   class CitaRegistroServiceImpl
   class DeudaGeneracionServiceImpl
   class CatalogoConsultaServiceImpl
+  class PacienteServiceImpl
   class PagoComprobanteServiceImpl
   class DerivacionCitaServiceImpl
 
@@ -148,6 +179,7 @@ package "observer (GoF Observer)" {
 }
 
 package "repository (EAA Repository)" {
+  interface PersonaRepository <<interface>>
   interface PacienteRepository <<interface>>
   interface MedicoRepository <<interface>>
   interface EspecialidadRepository <<interface>>
@@ -214,10 +246,12 @@ package "model (Dominio Persistente / GRASP Experto y Creador)" {
     - prioridad : TipoTarifa
     - estadoActual : EstadoCita
     + verificarCruce(fecha : LocalDate, hora : LocalTime) : boolean
+    + puedeModificarseOCancelarse() : boolean
     + obtenerUbicacionConsultorio() : String
     + crearDeuda(...) : Deuda
     + marcarPagada() : void
     + marcarEnSala() : void
+    + marcarCancelada() : void
   }
   class Deuda {
     - idDeuda : Long
@@ -230,6 +264,8 @@ package "model (Dominio Persistente / GRASP Experto y Creador)" {
     + estaPendiente() : boolean
     + estaCancelada() : boolean
     + marcarCancelado() : void
+    + marcarAnulada() : void
+    + actualizarCalculo(...) : void
   }
   abstract class Comprobante {
     - numComprobante : Long
@@ -255,7 +291,10 @@ package "model (Dominio Persistente / GRASP Experto y Creador)" {
 
 package "dto & mapper (EAA DTO)" {
   class RegistrarCitaRequestDTO
+  class ReprogramarCitaRequestDTO
+  class PacienteRequestDTO
   class ProcesarPagoRequestDTO
+  class PacienteResponseDTO
   class ResumenRegistroCitaResponseDTO
   class ComprobanteResponseDTO
   class ResumenDeudasPendientesResponseDTO
@@ -291,6 +330,7 @@ PagoController --> PagoComprobanteService
 HorarioMedicoController --> HorarioConsultaService
 DeudaController --> DeudaGeneracionService
 CatalogoController --> CatalogoConsultaService
+PacienteController --> PacienteService
 
 RegistroCitaFacade <|.. RegistroCitaFacadeImpl
 RegistroCitaFacadeImpl --> HorarioConsultaService
@@ -303,6 +343,10 @@ HorarioConsultaService <|.. HorarioConsultaServiceImpl
 CitaRegistroService <|.. CitaRegistroServiceImpl
 DeudaGeneracionService <|.. DeudaGeneracionServiceImpl
 CatalogoConsultaService <|.. CatalogoConsultaServiceImpl
+PacienteService <|.. PacienteServiceImpl
+PacienteServiceImpl --> PacienteRepository
+PacienteServiceImpl --> PersonaRepository
+PacienteServiceImpl --> CitaRepository
 PagoComprobanteService <|.. PagoComprobanteServiceImpl
 DerivacionCitaService <|.. DerivacionCitaServiceImpl
 

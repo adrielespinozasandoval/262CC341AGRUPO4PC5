@@ -21,4 +21,12 @@ public interface HorarioConsultaService {
 
     HorarioMedico validarYVerificarCruces(
             Long idHorario, Long idSedeOpcional, Long idPaciente, LocalDate fecha, LocalTime horaInicio);
+
+    HorarioMedico validarYVerificarCruces(
+            Long idHorario,
+            Long idSedeOpcional,
+            Long idPaciente,
+            LocalDate fecha,
+            LocalTime horaInicio,
+            Long codigoCitaExcluida);
 }
