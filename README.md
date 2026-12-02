@@ -66,3 +66,4 @@ $env:JAVA_HOME = "C:\Program Files\Java\jdk-24"
 ## Documentación de arquitectura y patrones
 - [Arquitectura, correcciones y patrones (CUS 2.1, 4.0 y 5.0)](docs/ARQUITECTURA_Y_PATRONES_CUS21.md)
 - [Diagrama de Clases UML (PlantUML)](docs/diagrama_clases_cus21.puml)
+- [Formato Oficial](docs/262.CC341A.5PC.odt)
